@@ -2,6 +2,7 @@ const { test: base, expect } = require('@playwright/test');
 
 const productionUrl = 'https://www.canadianhockeypyramid.com';
 const analyticsOrigin = 'https://stats.canadianhockeypyramid.com';
+const expectedVersion = process.env.TEST_EXPECTED_VERSION || '1.109';
 
 const test = base.extend({
   observed: async ({ page }, use) => {
@@ -44,10 +45,10 @@ async function openProduction(page) {
   }
 }
 
-test('production serves CHP v1.108 with required controls', async ({ observed }) => {
+test(`production serves CHP v${expectedVersion} with required controls`, async ({ observed }) => {
   const { page } = observed;
   await openProduction(page);
-  await expect(page.locator('header')).toContainText('v1.108');
+  await expect(page.locator('header')).toContainText(`v${expectedVersion}`);
   await expect(page.locator('#btnCreateClub')).toBeVisible();
   await expect(page.locator('#btnStats')).toBeVisible();
   await expect(page.locator('#tierTabs button').first()).toBeVisible();
