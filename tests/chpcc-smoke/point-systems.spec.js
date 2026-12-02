@@ -41,9 +41,8 @@ const test = base.extend({
 });
 
 test.describe('CHPCC v0.24 point systems', () => {
-  test.skip(({ browserName }, testInfo) =>
-    browserName !== 'chromium' || testInfo.project.name !== 'desktop-chromium',
-  'Focused rules regression runs once on desktop Chromium.');
+  test.skip(({ isMobile }) => isMobile,
+    'Focused rules regression runs once on desktop Chromium.');
 
   async function openCHPCC(page, dismiss = true) {
     const response = await page.goto('/', { waitUntil: 'domcontentloaded' });
