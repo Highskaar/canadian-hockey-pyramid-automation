@@ -138,7 +138,7 @@ test('welcome is acknowledged and Information is read-only', async ({ observed }
   await expect(page.locator('.p4-current-point-system')).toContainText(
     'The current game uses the IIHF-style (3-2-1-0) point system.'
   );
-  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.locator('#p4Footer button[data-p4-close]').click();
   await expect(page.locator('#p4Overlay')).toBeHidden();
 });
 
