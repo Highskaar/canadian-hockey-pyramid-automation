@@ -118,12 +118,12 @@ test('CHPCC deployment remains available after reload', async ({ observed }) => 
   await expect(page.locator('body')).toContainText(`v${expectedVersion}`);
 });
 
-test('welcome is acknowledged and Information is read-only', async ({ observed }) => {
+test('intro can be dismissed and stays dismissed after reload', async ({ observed }) => {
   const { page } = observed;
 
   await openCHPCC(page);
   await expect(page.locator('#p4Overlay')).toBeVisible();
-  await expect(page.locator('[data-p4-dont]')).toHaveCount(0);
+  await page.locator('[data-p4-dont]').check();
   await page.locator('[data-p4-new]').click();
   await expect(page.locator('#p4Overlay')).toBeHidden();
 
@@ -131,12 +131,58 @@ test('welcome is acknowledged and Information is read-only', async ({ observed }
   await page.waitForFunction(() => window.CHP_BOOTSTRAP_READY === true);
   await expect(page.locator('#p4Overlay')).toBeHidden();
   await expect(page.locator('#mainView')).toBeVisible();
+});
+
+test('Reset game opens a fresh welcome exactly once', async ({ observed }) => {
+  const { page } = observed;
+
+  await openReadyApp(page);
+  await page.locator('#btnClear').click();
+  await expect(page.locator('[data-p4-reset-yes]')).toBeVisible();
+  await page.locator('[data-p4-reset-yes]').click();
+
+  await expect(page.locator('#p4Overlay')).toBeVisible();
+  await expect(page.locator('[data-p4-points]')).toBeVisible();
+  await page.locator('[data-p4-new]').click();
+  await expect(page.locator('#p4Overlay')).toBeHidden();
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.CHP_BOOTSTRAP_READY === true);
+  await expect(page.locator('#p4Overlay')).toBeHidden();
+  await expect(page.locator('#mainView')).toBeVisible();
+});
+
+test('Century Challenge reload stays clear of welcome and Information is read-only', async ({ observed }) => {
+  const { page } = observed;
+
+  await openReadyApp(page);
+  await page.locator('#btnGameMode').click();
+  await page.locator('[data-cc-club]').selectOption('calgary_flames');
+  await page.locator('[data-cc-tier]').selectOption('1');
+  await page.locator('[data-cc-points]').selectOption('iihf_310_ties');
+  await page.locator('[data-cc-begin]').click();
+  await expect(page.locator('#challengeDashboard')).toContainText(
+    'IIHF-style allowing ties (3-1-0)'
+  );
+
+  await page.locator('[data-sim="one"]').click();
+  await expect(firstGamesPlayedCell(page)).toHaveText('1');
+  await page.waitForTimeout(1200);
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.CHP_BOOTSTRAP_READY === true);
+  await expect(page.locator('#p4Overlay')).toBeHidden();
+  await expect(page.locator('#challengeDashboard')).toContainText(
+    'Century Challenge · Calgary Flames'
+  );
+  await expect(page.locator('#challengeDashboard')).toContainText(
+    'IIHF-style allowing ties (3-1-0)'
+  );
 
   await page.locator('#btnInfo').click();
-  await expect(page.locator('#p4Overlay')).toBeVisible();
   await expect(page.locator('[data-p4-points]')).toHaveCount(0);
   await expect(page.locator('.p4-current-point-system')).toContainText(
-    'The current game uses the IIHF-style (3-2-1-0) point system.'
+    'The current game uses the IIHF-style allowing ties (3-1-0) point system.'
   );
   await page.locator('#p4Footer button[data-p4-close]').click();
   await expect(page.locator('#p4Overlay')).toBeHidden();
