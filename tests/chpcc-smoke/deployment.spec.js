@@ -118,12 +118,12 @@ test('CHPCC deployment remains available after reload', async ({ observed }) => 
   await expect(page.locator('body')).toContainText(`v${expectedVersion}`);
 });
 
-test('intro can be dismissed and stays dismissed after reload', async ({ observed }) => {
+test('welcome is acknowledged and Information is read-only', async ({ observed }) => {
   const { page } = observed;
 
   await openCHPCC(page);
   await expect(page.locator('#p4Overlay')).toBeVisible();
-  await page.locator('[data-p4-dont]').check();
+  await expect(page.locator('[data-p4-dont]')).toHaveCount(0);
   await page.locator('[data-p4-new]').click();
   await expect(page.locator('#p4Overlay')).toBeHidden();
 
@@ -131,6 +131,15 @@ test('intro can be dismissed and stays dismissed after reload', async ({ observe
   await page.waitForFunction(() => window.CHP_BOOTSTRAP_READY === true);
   await expect(page.locator('#p4Overlay')).toBeHidden();
   await expect(page.locator('#mainView')).toBeVisible();
+
+  await page.locator('#btnInfo').click();
+  await expect(page.locator('#p4Overlay')).toBeVisible();
+  await expect(page.locator('[data-p4-points]')).toHaveCount(0);
+  await expect(page.locator('.p4-current-point-system')).toContainText(
+    'The current game uses the IIHF-style (3-2-1-0) point system.'
+  );
+  await page.locator('[data-p4-close]').click();
+  await expect(page.locator('#p4Overlay')).toBeHidden();
 });
 
 test('primary league and Cup navigation works', async ({ observed }) => {
