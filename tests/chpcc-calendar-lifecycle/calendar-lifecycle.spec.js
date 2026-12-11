@@ -70,7 +70,7 @@ test('standard to Challenge transition and two-season simulation persist across 
   await reloadAndCheck(page, nextDays);
 
   const regularDone = await advance(page, 'regular', nextDays);
-  expect(regularDone.phase).toBe('regular-complete');
+  expect(regularDone.phase).toBe('postseason');
   await reloadAndCheck(page, regularDone);
 
   // Phase 2C retains the existing finish-season control for postseason.
