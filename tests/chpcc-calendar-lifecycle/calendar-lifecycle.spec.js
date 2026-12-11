@@ -43,6 +43,7 @@ async function storageDiagnostic(page) {
       modeButton: document.getElementById('btnGameMode')?.textContent?.trim() || null,
       storageAuthoritative: window.CHPStorage?.isAuthoritative?.() ?? null,
       storageError: String(window.CHPStorage?.lastError?.()?.message || ''),
+      storageErrorStack: String(window.CHPStorage?.lastError?.()?.stack || ''),
       indexedDB: {}
     };
     try {
