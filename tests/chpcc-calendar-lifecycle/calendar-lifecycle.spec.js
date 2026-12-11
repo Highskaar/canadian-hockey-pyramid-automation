@@ -22,12 +22,76 @@ async function snapshot(page) {
   assertPortableFoundation(result.save);
   return progress(result.save);
 }
+async function storageDiagnostic(page) {
+  return page.evaluate(async () => {
+    const summarize = value => {
+      if (!value || typeof value !== 'object') return { present: !!value };
+      const s = value.state && typeof value.state === 'object' ? value.state : value;
+      const leagues = Array.isArray(s.leagues) ? s.leagues : [];
+      return {
+        present: true, keys: Object.keys(value).sort(), season: s.season ?? null,
+        phase: s.phase ?? null, challengeClub: s.challenge?.clubId ?? null,
+        challengePresent: !!s.challenge,
+        gamesPlayed: leagues.reduce((n, l) => n + (l.teams || []).reduce((sum, t) => sum + (Number(t.gp) || 0), 0), 0),
+        leagueCount: leagues.length, historyCommittedThrough: s.historyCommittedThrough ?? null,
+        status: value.status ?? null, revision: value.revision ?? null
+      };
+    };
+    const report = {
+      bootstrapReady: window.CHP_BOOTSTRAP_READY === true,
+      dashboardPresent: !!document.getElementById('challengeDashboard'),
+      modeButton: document.getElementById('btnGameMode')?.textContent?.trim() || null,
+      storageAuthoritative: window.CHPStorage?.isAuthoritative?.() ?? null,
+      storageError: String(window.CHPStorage?.lastError?.()?.message || ''),
+      indexedDB: {}
+    };
+    try {
+      const db = await new Promise((resolve, reject) => {
+        const r = indexedDB.open('canadian-hockey-pyramid');
+        r.onsuccess = () => resolve(r.result);
+        r.onerror = () => reject(r.error);
+      });
+      try {
+        for (const store of ['meta', 'current']) {
+          if (!db.objectStoreNames.contains(store)) { report.indexedDB[store] = { missingStore: true }; continue; }
+          const record = await new Promise((resolve, reject) => {
+            const r = db.transaction(store, 'readonly').objectStore(store).get('state');
+            r.onsuccess = () => resolve(r.result);
+            r.onerror = () => reject(r.error);
+          });
+          report.indexedDB[store] = summarize(record);
+        }
+      } finally { db.close(); }
+    } catch (error) { report.indexedDB.error = String(error?.message || error); }
+    return report;
+  });
+}
+
+async function attachDiagnostic(before, after) {
+  const report = { beforeReload: before, afterReload: after };
+  await test.info().attach('postseason-reload-diagnostic.json', {
+    body: Buffer.from(JSON.stringify(report, null, 2)),
+    contentType: 'application/json'
+  });
+  console.log('POSTSEASON_RELOAD_DIAGNOSTIC ' + JSON.stringify(report));
+}
+
 async function reloadAndCheck(page, before) {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.CHP_BOOTSTRAP_READY === true);
   await expect(page.locator('#p4Overlay')).toBeHidden();
+  const dashboardPresent = await page.locator('#challengeDashboard').count() > 0;
+  if (!dashboardPresent) {
+    const afterStorage = await storageDiagnostic(page);
+    await attachDiagnostic(reloadAndCheck.beforeStorage || null, afterStorage);
+    throw new Error('Challenge dashboard missing after reload. See POSTSEASON_RELOAD_DIAGNOSTIC and attached JSON; no game-source changes are justified until storage is classified.');
+  }
   await expect(page.locator('#challengeDashboard')).toContainText('Century Challenge · Calgary Flames');
-  expect(await snapshot(page)).toEqual(before);
+  const after = await snapshot(page);
+  if (JSON.stringify(after) !== JSON.stringify(before)) {
+    await attachDiagnostic(reloadAndCheck.beforeStorage || null, await storageDiagnostic(page));
+  }
+  expect(after).toEqual(before);
 }
 async function advance(page, action, before) {
   const button = page.locator(`[data-sim="${action}"]`).first();
@@ -71,7 +135,11 @@ test('standard to Challenge transition and two-season simulation persist across 
 
   const regularDone = await advance(page, 'regular', nextDays);
   expect(regularDone.phase).toBe('postseason');
+  // Capture the authoritative IndexedDB state immediately before the failing reload.
+  await page.evaluate(() => window.CHPStorage?.flush?.());
+  reloadAndCheck.beforeStorage = await storageDiagnostic(page);
   await reloadAndCheck(page, regularDone);
+  reloadAndCheck.beforeStorage = null;
 
   // Phase 2C retains the existing finish-season control for postseason.
   const firstComplete = await advance(page, 'season', regularDone);
