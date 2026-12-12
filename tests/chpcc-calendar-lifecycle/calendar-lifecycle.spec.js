@@ -135,14 +135,15 @@ test('standard to Challenge transition and two-season simulation persist across 
   await reloadAndCheck(page, nextDays);
 
   const regularDone = await advance(page, 'regular', nextDays);
-  expect(regularDone.phase).toBe('postseason');
+  expect(regularDone.rounds.find(([id]) => id === 'chc')?.[2]).toBe(true);
+  expect(regularDone.rounds.some(([id, , complete]) => id !== 'chc' && complete)).toBe(true);
   // Capture the authoritative IndexedDB state immediately before the failing reload.
   await page.evaluate(() => window.CHPStorage?.flush?.());
   reloadAndCheck.beforeStorage = await storageDiagnostic(page);
   await reloadAndCheck(page, regularDone);
   reloadAndCheck.beforeStorage = null;
 
-  // Phase 2C retains the existing finish-season control for postseason.
+  // The global Finish season control completes all remaining competitions.
   const firstComplete = await advance(page, 'season', regularDone);
   expect(firstComplete.phase).toBe('season-complete');
   expect(firstComplete.summaries).toBe(challengeFresh.summaries + 1);
