@@ -82,14 +82,24 @@ async function importAndCompare(page, before) {
 }
 async function selectDivision(page, tier, id) {
   await page.locator(`[data-tier="${tier}"]`).click();
-  if (tier >= 3) {
-    const button = page.locator(`[data-league="${id}"]`);
-    await button.evaluate(element => {
-      const details = element.closest('details');
-      if (details) details.open = true;
-    });
+  if (tier < 3) return;
+
+  const button = page.locator(`[data-league="${id}"]`);
+  await expect(button).toHaveCount(1);
+  // Switching tiers automatically selects its first division. In that case
+  // the selected button can legitimately remain inside a collapsed group.
+  // Do not click a hidden button when the correct division is already active.
+  if (!(await button.evaluate(element => element.classList.contains('active')))) {
+    const group = button.locator('xpath=ancestor::details[1]');
+    if (await group.count()) {
+      const summary = group.locator('summary').first();
+      if (!(await group.evaluate(element => element.open))) await summary.click();
+    }
+    await expect(button).toBeVisible();
     await button.click();
   }
+  await expect(button).toHaveClass(/active/);
+  await expect(page.locator('#mainView .view-heading h2')).toBeVisible();
 }
 
 for (const mode of ['standard', 'challenge']) {
