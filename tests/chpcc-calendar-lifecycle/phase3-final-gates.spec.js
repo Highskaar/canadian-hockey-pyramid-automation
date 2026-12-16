@@ -62,7 +62,7 @@ test('completed CHC and 1867 Cup finals expose distinct calendar symbols',async(
  const chcExpected=await page.evaluate(()=>{
   const live=eval('state');const league=live.leagues.find(l=>l.tier===1);
   const games=window.CHPDivisionFixtures.project(live,league).filter(g=>g.competition==='playoffs');
-  return {final:[...new Set(games.filter(g=>/Finals? - Game [1-7](?:\D|$)/i.test(g.label)).map(g=>g.dateKey))],earlier:[...new Set(games.filter(g=>!/Finals? - Game [1-7](?:\D|$)/i.test(g.label)).map(g=>g.dateKey))]};
+  return {final:[...new Set(games.filter(g=>/^Finals? - Game [1-7](?:\D|$)/i.test(g.label)).map(g=>g.dateKey))],earlier:[...new Set(games.filter(g=>!/^Finals? - Game [1-7](?:\D|$)/i.test(g.label)).map(g=>g.dateKey))]};
  });
  expect(chcExpected.final.length).toBeGreaterThanOrEqual(4);
  expect(chcExpected.final.length).toBeLessThanOrEqual(7);
