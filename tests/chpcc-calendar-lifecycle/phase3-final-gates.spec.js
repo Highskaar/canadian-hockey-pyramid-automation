@@ -63,27 +63,11 @@ test('completed CHC and 1867 Cup finals expose distinct calendar symbols',async(
  // the actual finalist rather than assuming the CHC calendar contains it.
  const final=completed.cup?.rounds?.at(-1)?.matches?.[0];
  expect(final,'Completed Cup must contain a final match').toBeTruthy();
- const teams=completed.leagues.flatMap(l=>l.teams.map(t=>({id:t.id,league:l})));
- const ids=new Map(teams.map(t=>[String(t.id),t.league]));
- // Portable saves can use bare team IDs, team objects, or compact match rows.
- // Resolve against actual active team IDs rather than assuming .a.id/.b.id.
- const candidates=new Set();
- function collect(value,depth=0){
-  if(depth>5||value==null)return;
-  if(typeof value==='string'||typeof value==='number'){
-   if(ids.has(String(value)))candidates.add(String(value));return;
-  }
-  if(Array.isArray(value)){for(const x of value)collect(x,depth+1);return;}
-  if(typeof value==='object'){
-   if(value.id!=null&&ids.has(String(value.id)))candidates.add(String(value.id));
-   for(const [key,x] of Object.entries(value)){
-    if(['a','b','home','away','homeId','awayId','winner','loser','teams','participants','result'].includes(key))collect(x,depth+1);
-   }
-  }
- }
- collect(final);
- expect(candidates.size,'Cup final must resolve at least one participant against active team IDs').toBeGreaterThan(0);
- const origin=ids.get([...candidates][0]);
+ // Portable exports may compact league teams to IDs and Cup matches to IDs.
+ const ids=new Map(completed.leagues.flatMap(l=>l.teams.map(t=>[String(t?.id??t),l])));
+ const candidates=[final?.result?.home,final?.result?.away,final?.homeId,final?.a?.id,final?.b?.id,final?.a,final?.b,completed.cup?.champion?.id,completed.cup?.champion].filter(x=>x!=null);
+ const origin=candidates.map(x=>ids.get(String(x))).find(Boolean);
+ expect(origin,'Cup finalist must resolve through the exported league team IDs').toBeTruthy();
  await chooseTier(page,origin.tier);
  if(origin.tier>=3){
    const button=page.locator(`[data-league="${origin.id}"]`);
