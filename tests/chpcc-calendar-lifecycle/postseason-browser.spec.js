@@ -80,6 +80,16 @@ async function importAndCompare(page, before) {
     return imported;
   } finally { page.off('dialog', handler); }
 }
+async function calendarUIState(page) {
+  const toggle=page.locator('#mainView [data-calendar-toggle]');
+  await expect(toggle).toBeVisible();
+  await toggle.click();
+  const panel=page.locator('#mainView .chp-calendar-panel');
+  await expect(panel).toBeVisible();
+  const state={month:await panel.locator('.chp-calendar-month-title').innerText(),marked:await panel.locator('[data-calendar-day].has-fixtures').count()};
+  await toggle.click();
+  return state;
+}
 async function selectDivision(page, tier, id) {
   await page.locator(`[data-tier="${tier}"]`).click();
   if (tier < 3) return;
@@ -136,7 +146,11 @@ for (const mode of ['standard', 'challenge']) {
       expect(playoffs.snapshot.lastDate >= regular.snapshot.lastDate).toBe(true);
       await reloadAndCompare(page, playoffs);
       // Import through the real file-input handler while postseason is active.
+      const beforeImportCalendar = await calendarUIState(page);
       const imported = await importAndCompare(page, playoffs);
+      const afterImportCalendar = await calendarUIState(page);
+      expect(afterImportCalendar).toEqual(beforeImportCalendar);
+
       await page.locator('[data-view="qualifiers"]').click();
       const completed = await clickAndCapture(page, 'postall');
       expect(completed.snapshot.phase).toBe('season-complete');
@@ -153,7 +167,10 @@ for (const mode of ['standard', 'challenge']) {
         expect(next.snapshot.summaries).toBe(start.snapshot.summaries + 1);
         expect(next.save.current.currentCupD6QualifierIds).toHaveLength(400);
         expect(new Set(next.save.current.currentCupD6QualifierIds).size).toBe(400);
+        const rolledCalendar=await calendarUIState(page);
+        expect(rolledCalendar.month).toBe(`${season + 1}-09`);
         await reloadAndCompare(page, next);
+        expect((await calendarUIState(page)).month).toBe(`${season + 1}-09`);
       }
     }
   });
