@@ -59,23 +59,57 @@ test('completed CHC and 1867 Cup finals expose distinct calendar symbols',async(
  await chooseTier(page,1);
  const symbols=await scanMarkers(page);
  expect(symbols.has('🏆'),'CHC final should display its trophy marker').toBe(true);
- // The Cup finalists need not be CHC clubs. Find the original division of
- // the actual finalist rather than assuming the CHC calendar contains it.
- const final=completed.cup?.rounds?.at(-1)?.matches?.[0];
- expect(final,'Completed Cup must contain a final match').toBeTruthy();
- // Portable exports may compact league teams to IDs and Cup matches to IDs.
- const ids=new Map(completed.leagues.flatMap(l=>l.teams.map(t=>[String(t?.id??t),l])));
- const candidates=[final?.result?.home,final?.result?.away,final?.homeId,final?.a?.id,final?.b?.id,final?.a,final?.b,completed.cup?.champion?.id,completed.cup?.champion].filter(x=>x!=null);
- const origin=candidates.map(x=>ids.get(String(x))).find(Boolean);
- expect(origin,'Cup finalist must resolve through the exported league team IDs').toBeTruthy();
- await chooseTier(page,origin.tier);
- if(origin.tier>=3){
-   const button=page.locator(`[data-league="${origin.id}"]`);
-   if(!(await button.evaluate(el=>el.classList.contains('active')))){
-     await button.evaluate(el=>{const details=el.closest('details');if(details)details.open=true});
-     await button.click();
-   }
+ const chcExpected=await page.evaluate(()=>{
+  const live=eval('state');const league=live.leagues.find(l=>l.tier===1);
+  const games=window.CHPDivisionFixtures.project(live,league).filter(g=>g.competition==='playoffs');
+  return {final:[...new Set(games.filter(g=>/Finals? - Game [1-7](?:\D|$)/i.test(g.label)).map(g=>g.dateKey))],earlier:[...new Set(games.filter(g=>!/Finals? - Game [1-7](?:\D|$)/i.test(g.label)).map(g=>g.dateKey))]};
+ });
+ expect(chcExpected.final.length).toBeGreaterThanOrEqual(4);
+ expect(chcExpected.final.length).toBeLessThanOrEqual(7);
+ const chcPanel=await openCalendar(page);
+ for(let i=0;i<12;i++){
+  const month=(await chcPanel.locator('.chp-calendar-month-title').innerText()).trim();
+  if(month.endsWith('-09'))break;
+  await chcPanel.locator('[data-calendar-shift="-1"]').click();
  }
- const cupSymbols=await scanMarkers(page);
- expect(cupSymbols.has('🏅'),'1867 Cup final should display its medal marker in a finalist division').toBe(true);
+ const trophies=new Set();
+ for(let i=0;i<12;i++){
+  for(const day of await chcPanel.locator('[data-calendar-day]').evaluateAll(els=>els.filter(el=>el.querySelector('.chp-calendar-icon')?.textContent.includes('🏆')).map(el=>el.getAttribute('data-calendar-day'))))trophies.add(day);
+  const next=chcPanel.locator('[data-calendar-shift="1"]');if(!(await next.isEnabled()))break;await next.click();
+ }
+ expect([...trophies].sort()).toEqual(chcExpected.final.sort());
+ expect(chcExpected.earlier.some(date=>trophies.has(date))).toBe(false);
+ await page.locator('#mainView [data-calendar-toggle]').click();
+
+ // Use the application's read-only fixture projection, which already resolves
+ // actual Cup participants and their season-start divisions. No save-format guesswork.
+ const cupFinal=await page.evaluate(()=>{
+  const live=eval('state');
+  for(const league of live.leagues){
+   const game=window.CHPDivisionFixtures.project(live,league).find(g=>g.competition==='cup'&&/1867 Cup - Final$/i.test(g.label));
+   if(game)return {tier:league.tier,id:league.id,dateKey:game.dateKey};
+  }
+  return null;
+ });
+ expect(cupFinal,'A Cup final must be projected into at least one original division').toBeTruthy();
+ await chooseTier(page,cupFinal.tier);
+ if(cupFinal.tier>=3){
+  const button=page.locator(`[data-league="${cupFinal.id}"]`);
+  await expect(button).toHaveCount(1);
+  if(!(await button.evaluate(el=>el.classList.contains('active')))){
+   await button.evaluate(el=>{const details=el.closest('details');if(details)details.open=true});
+   await button.click();
+  }
+ }
+ const panel=await openCalendar(page);
+ for(let i=0;i<12;i++){
+  const month=(await panel.locator('.chp-calendar-month-title').innerText()).trim();
+  if(month===cupFinal.dateKey.slice(0,7))break;
+  const shift=month<cupFinal.dateKey.slice(0,7)?'1':'-1';
+  await panel.locator(`[data-calendar-shift="${shift}"]`).click();
+ }
+ const finalDay=panel.locator(`[data-calendar-day="${cupFinal.dateKey}"]`);
+ await expect(finalDay.locator('.chp-calendar-icon')).toContainText('🏅');
+ const otherDays=panel.locator(`[data-calendar-day]:not([data-calendar-day="${cupFinal.dateKey}"]) .chp-calendar-icon`);
+ expect((await otherDays.allTextContents()).filter(x=>x.includes('🏅'))).toHaveLength(0);
 });
