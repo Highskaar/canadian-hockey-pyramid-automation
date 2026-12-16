@@ -7,10 +7,23 @@ function dateKey(x){return x?.dateKey||(x?.date?`${x.date.year}-${String(x.date.
 async function chooseTier(page,tier){await page.locator(`[data-tier="${tier}"]`).click()}
 async function shownDates(page){return page.locator('#mainView .round-block .round-date').allTextContents()}
 async function openCalendar(page){await page.locator('#mainView [data-calendar-toggle]').click();await expect(page.locator('#mainView .chp-calendar-panel')).toBeVisible();return page.locator('#mainView .chp-calendar-panel')}
-async function scanMarkers(page){const panel=await openCalendar(page);const seen=new Set();for(let i=0;i<12;i++){
- for(const symbol of await panel.locator('.chp-calendar-icon').allTextContents())seen.add(symbol.trim());
- const next=panel.locator('[data-calendar-shift="1"]');if(!(await next.isEnabled()))break;await next.click();
-}return seen}
+async function scanMarkers(page){
+ const panel=await openCalendar(page);
+ const previous=panel.locator('[data-calendar-shift="-1"]');
+ // A completed season opens around June. Rewind to September before scanning.
+ for(let i=0;i<12&&await previous.isEnabled();i++)await previous.click();
+ const firstMonth=(await panel.locator('.chp-calendar-month-title').innerText()).trim();
+ expect(firstMonth).toMatch(/^\d{4,}-09$/);
+ const seen=new Set();
+ for(let i=0;i<12;i++){
+  for(const symbol of await panel.locator('.chp-calendar-icon').allTextContents())seen.add(symbol.trim());
+  const next=panel.locator('[data-calendar-shift="1"]');
+  if(!(await next.isEnabled()))break;
+  await next.click();
+ }
+ await page.locator('#mainView [data-calendar-toggle]').click();
+ return seen;
+}
 
 test('Cup-inclusive next and five game days follow displayed division dates',async({observed})=>{
  test.setTimeout(300000);const {page}=observed;
