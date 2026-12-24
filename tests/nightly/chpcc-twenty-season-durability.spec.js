@@ -1,3 +1,4 @@
+const { stagePortableImport } = require('./chpcc-portable-import-file');
 const {
   test,
   expect,
@@ -603,19 +604,9 @@ test(
         await dialog.accept();
       }
     );
-
-    await page
-      .locator('#importFile')
-      .setInputFiles({
-        name:
-          'chpcc-nightly-season-20.json',
-        mimeType:
-          'application/json',
-        buffer: Buffer.from(
-          finalCompletedExport.text,
-          'utf8'
-        )
-      });
+      const stagedImport = await stagePortableImport(finalCompletedExport.text, 'chpcc-nightly-season-20.json');
+      try {
+        await page.locator('#importFile').setInputFiles(stagedImport.path);
 
     await expect(
       page.locator(
@@ -791,5 +782,8 @@ test(
               ?.totalEarned
         })
     );
+      } finally {
+        await stagedImport.cleanup();
+      }
   }
 );
