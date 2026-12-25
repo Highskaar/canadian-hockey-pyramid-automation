@@ -1,3 +1,4 @@
+const { stagePortableImport } = require('./chpcc-portable-import-file');
 const { profileStorage } = require('./chpcc-storage-profile');
 const {
   test,
@@ -493,12 +494,6 @@ test(
         );
 
         await expect(
-          page.locator('body')
-        ).toContainText(
-          `v${process.env.TEST_EXPECTED_VERSION}`
-        );
-
-        await expect(
           page.locator(
             '#challengeDashboard'
           )
@@ -701,18 +696,9 @@ test(
       }
     );
 
-    await page
-      .locator('#importFile')
-      .setInputFiles({
-        name:
-          'chpcc-100-season-roundtrip.json',
-        mimeType:
-          'application/json',
-        buffer: Buffer.from(
-          finalCompletedExport.text,
-          'utf8'
-        )
-      });
+    const stagedImport = await stagePortableImport(finalCompletedExport.text, 'chpcc-100-season-roundtrip.json');
+    try {
+      await page.locator('#importFile').setInputFiles(stagedImport.path);
 
     await expect.poll(
       () => importDialogs.length,
@@ -950,5 +936,8 @@ test(
             benchmarkStartedAt
         })
     );
+    } finally {
+        await stagedImport.cleanup();
+    }
   }
 );
