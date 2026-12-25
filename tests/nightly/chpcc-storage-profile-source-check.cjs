@@ -1,0 +1,11 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const spec = fs.readFileSync(path.join(__dirname, 'chpcc-hundred-season-durability.spec.js'), 'utf8');
+const helper = fs.readFileSync(path.join(__dirname, 'chpcc-storage-profile.js'), 'utf8');
+assert(spec.includes('profileStorage(page, completed - 1)'));
+assert(spec.includes('[20, 40, 50]'));
+assert(helper.includes("db.transaction(storeName, 'readonly')"));
+assert(helper.includes('CHPCC_STORAGE_PROFILE'));
+assert(!helper.includes('console.log(row.value)'));
+console.log('PASS read-only size profiling source guards');

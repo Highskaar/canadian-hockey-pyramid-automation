@@ -1,4 +1,4 @@
-const { stagePortableImport } = require('./chpcc-portable-import-file');
+const { profileStorage } = require('./chpcc-storage-profile');
 const {
   test,
   expect,
@@ -300,6 +300,10 @@ test(
         `Season ${expectedBeforeSimulation} of 100`
       );
 
+      if ([20, 40, 50].includes(completed - 1)) {
+        await profileStorage(page, completed - 1);
+      }
+
       const seasonStartedAt =
         Date.now();
 
@@ -486,6 +490,12 @@ test(
           () =>
             window.CHP_BOOTSTRAP_READY ===
             true
+        );
+
+        await expect(
+          page.locator('body')
+        ).toContainText(
+          `v${process.env.TEST_EXPECTED_VERSION}`
         );
 
         await expect(
@@ -690,9 +700,19 @@ test(
         await dialog.accept();
       }
     );
-      const stagedImport = await stagePortableImport(finalCompletedExport.text, 'chpcc-100-season-roundtrip.json');
-      try {
-        await page.locator('#importFile').setInputFiles(stagedImport.path);
+
+    await page
+      .locator('#importFile')
+      .setInputFiles({
+        name:
+          'chpcc-100-season-roundtrip.json',
+        mimeType:
+          'application/json',
+        buffer: Buffer.from(
+          finalCompletedExport.text,
+          'utf8'
+        )
+      });
 
     await expect.poll(
       () => importDialogs.length,
@@ -930,8 +950,5 @@ test(
             benchmarkStartedAt
         })
     );
-      } finally {
-        await stagedImport.cleanup();
-      }
   }
 );
